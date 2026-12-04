@@ -1,47 +1,25 @@
-# SIGET — Sistema de Gestión de Escalado y Trazo
+# SIGET – gestión de solicitudes y administración de usuarios
 
-Proyecto inicial funcional para desarrollar y desplegar en Netlify con Supabase.
+## Conexión con Supabase
 
-## Incluye
-- Interfaz React adaptable a escritorio y móvil.
-- Inicio de sesión con Supabase Auth (cuando se configuren las variables).
-- Modo demostración para revisar la interfaz sin credenciales.
-- Formulario para Copias, Modificación y Cambios.
-- Bandejas de solicitudes, aprobaciones y atención.
-- Esquema SQL inicial para perfiles, roles, solicitudes, aprobadores e historial.
-- Funciones SQL transaccionales para la primera decisión de aprobación y cierre de atención.
-- Configuración básica de Netlify.
+1. Copia `.env.example` como `.env`.
+2. Configura `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con los datos públicos de tu proyecto Supabase.
+3. Instala dependencias con `npm install`.
+4. Genera la aplicación con `npm run build`.
+5. Publica el contenido de `dist/` en Netlify mediante despliegue manual.
 
-## Requisitos
-- Node.js 20 o superior
-- Proyecto Supabase
-- Cuenta Netlify
+No incluyas claves `secret`, `service_role` ni contraseñas en `.env` ni en el ZIP del navegador.
 
-## Ejecutar localmente
-1. Descomprime el proyecto.
-2. Ejecuta `npm install`.
-3. Copia `.env.example` a `.env` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
-4. En Supabase, ejecuta `supabase/schema.sql` desde SQL Editor.
-5. Ejecuta `npm run dev`.
+## Administración de usuarios
 
-Sin variables de Supabase puedes entrar en modo demostración para recorrer la interfaz. El guardado real requiere Supabase.
+El módulo Usuarios utiliza la Edge Function `admin-users` de Supabase para listar, crear, activar/desactivar y restablecer contraseñas. La función debe estar desplegada en el mismo proyecto y sus secretos administrativos deben permanecer en Supabase.
 
-## Despliegue en Netlify
-1. Sube el proyecto a un repositorio Git.
-2. Importa el repositorio desde Netlify.
-3. Build command: `npm run build`.
-4. Publish directory: `dist`.
-5. Configura `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en las variables de entorno de Netlify.
-6. No publiques nunca `SUPABASE_SERVICE_ROLE_KEY` en variables `VITE_*` ni en código del navegador.
+La función verifica la sesión y el rol Administrador. El registro público no forma parte del flujo: las cuentas se crean desde el módulo Usuarios.
 
-## Pendientes antes de producción
-Este paquete es la base de desarrollo, no debe usarse aún para procesos reales. Hay que completar y probar:
-- Asignación administrativa de usuarios, roles y aprobadores por proceso.
-- Pantallas de detalle y acciones de aprobar/rechazar con comentarios.
-- Asignación/gestión de trazador y estado En proceso.
-- Notificaciones por correo y registro de entrega.
-- Validación y consulta de OP/referencia con el Excel maestro.
-- Sincronización programada de la carpeta de red.
-- Auditoría, pruebas de seguridad y políticas RLS revisadas con los perfiles reales.
+## Catálogo de OP
 
-Los aprobadores de cada proceso deben cargarse en `request_approvers` al crear una solicitud. La función SQL impide que un segundo aprobador decida después de que el estado haya cambiado.
+El catálogo `src/data/productionOrders.json` acompaña esta versión como catálogo inicial. La sincronización compartida del catálogo con Supabase requiere completar la integración del módulo Datos.
+
+## Alcance de esta versión
+
+Esta actualización conecta autenticación y administración de usuarios con Supabase. Los módulos de solicitudes, aprobaciones, atención, indicadores y catálogos todavía conservan partes del flujo local de la versión anterior y deben migrarse por etapas antes de considerar SIGET completamente centralizado.
