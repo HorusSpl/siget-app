@@ -433,3 +433,65 @@ td,th{overflow-wrap:anywhere}
 }
 
 .user-list .action-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.user-list .action-row button{white-space:nowrap;font-size:12px;padding:7px 9px}.user-create button:disabled,.user-list button:disabled{opacity:.6;cursor:wait}
+
+/* SIGET · Normalización visual de formularios repetibles en todos los procesos */
+.form-panel .repeat-card,
+.form-panel .template-repeat-card {
+  background: #FFFFFF !important;
+  border: 1px solid #D9E0E7 !important;
+  box-shadow: 0 2px 8px rgba(24, 39, 56, 0.045) !important;
+}
+.form-panel .repeat-card::before,
+.form-panel .template-repeat-card::before {
+  display: none !important;
+  content: none !important;
+}
+.form-panel .repeat-card .field input,
+.form-panel .repeat-card .field select,
+.form-panel .repeat-card .field textarea,
+.form-panel .repeat-card input:not([type="checkbox"]):not([type="radio"]),
+.form-panel .repeat-card select,
+.form-panel .repeat-card textarea {
+  background-color: #F3F4F6 !important;
+  border: 1px solid #D1D5DB !important;
+  color: #26364A !important;
+}
+.form-panel .repeat-card .field input:focus,
+.form-panel .repeat-card .field select:focus,
+.form-panel .repeat-card .field textarea:focus,
+.form-panel .repeat-card input:not([type="checkbox"]):not([type="radio"]):focus,
+.form-panel .repeat-card select:focus,
+.form-panel .repeat-card textarea:focus {
+  background-color: #F3F4F6 !important;
+  border-color: #8A9AAA !important;
+  box-shadow: 0 0 0 3px rgba(82, 133, 177, 0.12) !important;
+}
+.form-panel .repeat-card .sizes,
+.form-panel .repeat-card .template-sizes {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+.form-panel .repeat-card .size {
+  background: #FFFFFF !important;
+}
+.form-panel .repeat-card .size.selected {
+  background: #EDF5FB !important;
+}
+
+/* Campos comunes: mismo tratamiento en Copias, Modificación, Piezas y Plantillas */
+.form-panel .field input:not([type="checkbox"]):not([type="radio"]),
+.form-panel .field select,
+.form-panel .field textarea,
+.form-panel .op-search > input {
+  background-color: #F3F4F6 !important;
+  border: 1px solid #D1D5DB !important;
+  color: #26364A !important;
+}
+.form-panel .field input:not([type="checkbox"]):not([type="radio"]):focus,
+.form-panel .field select:focus,
+.form-panel .field textarea:focus,
+.form-panel .op-search > input:focus {
+  background-color: #F3F4F6 !important;
+  border-color: #8A9AAA !important;
+  box-shadow: 0 0 0 3px rgba(82, 133, 177, 0.12) !important;
+}

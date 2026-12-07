@@ -93,9 +93,114 @@ function App() {
   }
   useEffect(() => {
     if (!configured) { setLoading(false); return; }
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
-    return () => listener.subscription.unsubscribe();
+
+    // Coordinación de pestañas: la sesión de Supabase se comparte entre pestañas
+    // del mismo navegador. Cada pestaña mantiene una marca propia en sessionStorage.
+    const TAB_KEY = "siget_active_tab_id";
+    const REGISTRY_KEY = "siget_active_tabs_v1";
+    const CLOSE_PENDING_KEY = "siget_last_tab_closed_v1";
+    const SESSION_MARKER_KEY = "siget_browser_session_active_v1";
+    const HEARTBEAT_MS = 10000;
+    const TAB_TTL_MS = 90000;
+    const now = Date.now();
+
+    const readRegistry = () => {
+      try {
+        const value = JSON.parse(localStorage.getItem(REGISTRY_KEY) || "{}");
+        return value && typeof value === "object" ? value : {};
+      } catch { return {}; }
+    };
+    const writeRegistry = value => {
+      try { localStorage.setItem(REGISTRY_KEY, JSON.stringify(value)); } catch {}
+    };
+    const pruneRegistry = value => {
+      const currentTime = Date.now();
+      return Object.fromEntries(
+        Object.entries(value).filter(([, stamp]) => Number(stamp) && currentTime - Number(stamp) < TAB_TTL_MS)
+      );
+    };
+
+    let tabId = "";
+    try { tabId = sessionStorage.getItem(TAB_KEY) || ""; } catch {}
+    let registry = pruneRegistry(readRegistry());
+    const navigationType = performance.getEntriesByType("navigation")[0]?.type || "navigate";
+    const wasInitializedInThisTab = (() => {
+      try { return sessionStorage.getItem(`${TAB_KEY}_ready`) === "1"; } catch { return false; }
+    })();
+    const idIsAlreadyActive = Boolean(tabId && registry[tabId]);
+    const sameTabReload = Boolean(wasInitializedInThisTab && navigationType === "reload");
+
+    // Algunos navegadores copian sessionStorage al duplicar una pestaña.
+    // Una pestaña duplicada no es una recarga: recibe un identificador nuevo.
+    if (!tabId || (idIsAlreadyActive && !sameTabReload)) {
+      tabId = (typeof crypto !== "undefined" && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `${now}-${Math.random().toString(36).slice(2)}`;
+      try { sessionStorage.setItem(TAB_KEY, tabId); } catch {}
+    }
+    try { sessionStorage.setItem(`${TAB_KEY}_ready`, "1"); } catch {}
+
+    // Si se cerró la última pestaña (o el navegador terminó abruptamente) y
+    // después se abre una pestaña nueva, se invalida la sesión persistida.
+    const noPreviousLiveTabs = Object.keys(registry).length === 0;
+    const closeWasPending = localStorage.getItem(CLOSE_PENDING_KEY) === "1";
+    const staleBrowserSession = noPreviousLiveTabs && localStorage.getItem(SESSION_MARKER_KEY) === "1" && !sameTabReload;
+    const mustClearOldSession = (closeWasPending || staleBrowserSession) && !sameTabReload;
+    let sessionCleanup = Promise.resolve();
+    if (mustClearOldSession) {
+      localStorage.removeItem(CLOSE_PENDING_KEY);
+      localStorage.removeItem(SESSION_MARKER_KEY);
+      // Limpiar la sesión anterior antes de consultar la sesión actual.
+      try { sessionCleanup = supabase.auth.signOut({ scope: "local" }).catch(() => {}); } catch {}
+    } else if (sameTabReload) {
+      localStorage.removeItem(CLOSE_PENDING_KEY);
+    }
+
+    registry[tabId] = Date.now();
+    writeRegistry(registry);
+    let disposed = false;
+
+    const heartbeat = () => {
+      if (disposed) return;
+      const current = pruneRegistry(readRegistry());
+      current[tabId] = Date.now();
+      writeRegistry(current);
+    };
+    const onPageHide = () => {
+      const current = pruneRegistry(readRegistry());
+      delete current[tabId];
+      writeRegistry(current);
+      if (Object.keys(current).length === 0) {
+        // La marca síncrona permite completar el cierre en el siguiente arranque
+        // incluso si el navegador interrumpe la petición de red al cerrar la pestaña.
+        try { localStorage.setItem(CLOSE_PENDING_KEY, "1"); } catch {}
+      }
+    };
+    const onVisibility = () => { if (document.visibilityState === "visible") heartbeat(); };
+    const timer = window.setInterval(heartbeat, HEARTBEAT_MS);
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    sessionCleanup.then(() => supabase.auth.getSession()).then(({ data }) => {
+      if (disposed) return;
+      if (data.session) localStorage.setItem(SESSION_MARKER_KEY, "1");
+      setSession(data.session);
+      setLoading(false);
+    }).catch(() => { if (!disposed) setLoading(false); });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => {
+      if (s) localStorage.setItem(SESSION_MARKER_KEY, "1");
+      else localStorage.removeItem(SESSION_MARKER_KEY);
+      setSession(s);
+    });
+
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      listener.subscription.unsubscribe();
+    };
   }, []);
   useEffect(() => {
     let cancelled = false;
